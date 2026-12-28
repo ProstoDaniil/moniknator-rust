@@ -1,0 +1,4 @@
+# Third-party notices
+This is a derivative/local implementation of Moniknator, original source GPL-3.0-only: https://github.com/ProstoDaniil/moniknator
+LibreHardwareMonitorLib.dll unchanged from original package, version 0.9.6, source https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/3d331e3370efb858411f19511373eff65a218701 (MPL-2.0 and third-party notices supplied). The exact upstream source revision is linked; preserve source and notices if distributing. No assets from commercial anime or game media included. Weather data © Open-Meteo, CC BY 4.0 — https://open-meteo.com/.
+Rust dependency terms and license files are in licenses/crates/ and licenses/CRATES.csv. Cargo.lock pins all versions. Microsoft Windows, NVIDIA NVML and Windows PowerShell/curl are system installed and not redistributed.

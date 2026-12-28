@@ -1,0 +1,7 @@
+/target/
+/sensor-bridge/bin/
+/sensor-bridge/obj/
+*.log
+settings.json
+hardware-test-*
+*.user
