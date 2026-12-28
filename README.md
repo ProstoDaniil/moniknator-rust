@@ -43,7 +43,7 @@ Weather from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0); configurable cit
 
 Windows x64, Rust MSVC toolchain: cargo build --release --locked; cargo test --release --locked. The sensor bridge is C# targeting .NET 10: dotnet build sensor-bridge/SensorBridge.csproj -c Release; package its output alongside the Rust executable and documented upstream runtime dependencies (provided in the portable distribution). The executable can run without the optional bridge when sensors are not needed.
 
-61 tests passed, including native Windows PDH sampling, sensor source selection, visual layout and update regions; GUI and real 480 × 320 display tests passed. Screenshots labelled as simulated represent demo data.
+63 tests passed, including native Windows PDH sampling, sensor source selection, visual layout and update regions; GUI and real 480 × 320 display tests passed. Screenshots labelled as simulated represent demo data.
 
 ## License and credits
 
@@ -60,3 +60,10 @@ The Screen tab offers six existing Windows font families: Segoe UI, Tahoma, Aria
 ![Local sensor sharing controls, simulated dashboard](docs/shared-sensors-control.png)
 
 Read [Usage EN](USAGE.md) and [Инструкция RU](USAGE.ru.md) for standalone/coordinated use and limitations.
+## 2.0.3 - individual widget typography
+
+In Pages & Widgets, click the Aa badge directly on any widget. Choose a font family and weight independently of other cards, adjust its main/detail/title scales, or reset to inherited global text styling. Click the clock/date/weather header itself, then its Aa control to choose a distinct font and role sizes. Existing layouts retain their global style until you change an individual card. Measured fitting and independent LCD regions remain intact.
+
+![Individual card typography (demo data)](docs/card-typography.png)
+
+![Font selection for one card (demo data)](docs/card-font-menu.png)
