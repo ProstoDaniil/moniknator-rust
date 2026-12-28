@@ -54,7 +54,7 @@ impl Drop for Nvml{fn drop(&mut self){unsafe{if let Some(f)=self.get::<unsafe ex
 #[derive(Default,Debug,DeJson)]#[nserde(default)]struct SensorData{cpu_fan:Option<f32>,board_temp:Option<f32>,storage_temp:Option<f32>,cpu_temp:Option<f32>,cpu_mhz:Option<f32>,cpu_power:Option<f32>,status:String}
 fn hidden(program:&str)->Command{let mut c=Command::new(program);c.creation_flags(0x08000000).stdin(Stdio::null());c}
 fn spawn_bridge()->Option<(std::process::Child,std::sync::mpsc::Receiver<SensorData>)>{
- let exe=std::env::current_exe().ok()?;let mut path=exe.parent()?.join("MoniknatorSensorBridge.dll");if !path.exists(){path=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("sensor-bridge/out/MoniknatorSensorBridge.dll");}if !path.exists(){return None}
+ let exe=std::env::current_exe().ok()?;let path=exe.parent()?.join("MoniknatorSensorBridge.dll");if !path.exists(){return None}
  let dotnet=PathBuf::from(std::env::var_os("ProgramFiles").unwrap_or(r"C:\Program Files".into())).join("dotnet/dotnet.exe");if !dotnet.exists(){return None}
  let mut child=hidden(dotnet.to_str()?).arg(path).arg("--stream").stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;let stdout=child.stdout.take()?;let (tx,rx)=std::sync::mpsc::channel();thread::spawn(move||{for line in BufReader::new(stdout).lines().map_while(Result::ok){if let Ok(mut d)=SensorData::deserialize_json(&line){d.cpu_temp=d.cpu_temp.filter(|v|v.is_finite()&&*v>0.&&*v<150.);d.cpu_mhz=d.cpu_mhz.filter(|v|v.is_finite()&&*v>0.);d.cpu_power=d.cpu_power.filter(|v|v.is_finite()&&*v>0.);if tx.send(d).is_err(){break}}}});Some((child,rx))
 }
