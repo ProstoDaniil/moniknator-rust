@@ -41,7 +41,7 @@ Weather from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0); configurable cit
 
 ## Build and verification
 
-Windows x64, Rust MSVC toolchain: cargo build --release --locked; cargo test --release --locked. The sensor bridge is C# targeting .NET 10: dotnet build sensor-bridge/MoniknatorSensorBridge.csproj -c Release; package its output alongside the Rust executable and documented upstream runtime dependencies (provided in the portable distribution). The executable can run without the optional bridge when sensors are not needed.
+Windows x64, Rust MSVC toolchain: cargo build --release --locked; cargo test --release --locked. The sensor bridge is C# targeting .NET 10: dotnet build sensor-bridge/SensorBridge.csproj -c Release; package its output alongside the Rust executable and documented upstream runtime dependencies (provided in the portable distribution). The executable can run without the optional bridge when sensors are not needed.
 
 55 tests passed, including native Windows PDH sampling, sensor source selection, visual layout and update regions; GUI and real 480 × 320 display tests passed. Screenshots labelled as simulated represent demo data.
 

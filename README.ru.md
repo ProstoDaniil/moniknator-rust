@@ -36,7 +36,7 @@
 
 ## Сборка и тесты
 
-Rust MSVC x64: cargo build --release --locked; cargo test --release --locked. C# bridge: dotnet build sensor-bridge/MoniknatorSensorBridge.csproj -c Release (понадобится .NET 10); для запуска рядом с EXE размести его и зависимости upstream, включённые в portable-архив. Без моста программа может работать, просто часть датчиков будет недоступна.
+Rust MSVC x64: cargo build --release --locked; cargo test --release --locked. C# bridge: dotnet build sensor-bridge/SensorBridge.csproj -c Release (понадобится .NET 10); для запуска рядом с EXE размести его и зависимости upstream, включённые в portable-архив. Без моста программа может работать, просто часть датчиков будет недоступна.
 
 55 тестов пройдено, включая PDH на реальном ПК, источники CPU, редактор, масштаб и частичные обновления. GUI и физический LCD 480 × 320 проверены. Изображения с подписью «демо» содержат демонстрационные значения.
 
