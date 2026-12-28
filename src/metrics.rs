@@ -53,10 +53,10 @@ impl Nvml{
 impl Drop for Nvml{fn drop(&mut self){unsafe{if let Some(f)=self.get::<unsafe extern "C" fn()->i32>(b"nvmlShutdown\0"){let _=f();}FreeLibrary(self.lib);}}}
 #[derive(Default,Debug,DeJson)]#[nserde(default)]struct SensorData{cpu_fan:Option<f32>,board_temp:Option<f32>,storage_temp:Option<f32>,cpu_temp:Option<f32>,cpu_mhz:Option<f32>,cpu_power:Option<f32>,status:String}
 fn hidden(program:&str)->Command{let mut c=Command::new(program);c.creation_flags(0x08000000).stdin(Stdio::null());c}
-fn spawn_bridge()->Option<(std::process::Child,std::sync::mpsc::Receiver<SensorData>)>{
+fn spawn_bridge(sharing:bool)->Option<(std::process::Child,std::sync::mpsc::Receiver<SensorData>)>{
  let exe=std::env::current_exe().ok()?;let path=exe.parent()?.join("MoniknatorSensorBridge.dll");if !path.exists(){return None}
  let dotnet=PathBuf::from(std::env::var_os("ProgramFiles").unwrap_or(r"C:\Program Files".into())).join("dotnet/dotnet.exe");if !dotnet.exists(){return None}
- let mut child=hidden(dotnet.to_str()?).arg(path).arg("--stream").stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;let stdout=child.stdout.take()?;let (tx,rx)=std::sync::mpsc::channel();thread::spawn(move||{for line in BufReader::new(stdout).lines().map_while(Result::ok){if let Ok(mut d)=SensorData::deserialize_json(&line){d.cpu_temp=d.cpu_temp.filter(|v|v.is_finite()&&*v>0.&&*v<150.);d.cpu_mhz=d.cpu_mhz.filter(|v|v.is_finite()&&*v>0.);d.cpu_power=d.cpu_power.filter(|v|v.is_finite()&&*v>0.);if tx.send(d).is_err(){break}}}});Some((child,rx))
+ let mut cmd=hidden(dotnet.to_str()?);cmd.arg(path).arg("--stream");if sharing{cmd.arg("--share");}if let Some(start)=current_process_start_ms(){cmd.args(["--owner-pid",&std::process::id().to_string(),"--owner-start-utc-ms",&start.to_string()]);}let mut child=cmd.stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;let stdout=child.stdout.take()?;let (tx,rx)=std::sync::mpsc::channel();thread::spawn(move||{for line in BufReader::new(stdout).lines().map_while(Result::ok){if let Ok(mut d)=SensorData::deserialize_json(&line){d.cpu_temp=d.cpu_temp.filter(|v|v.is_finite()&&*v>0.&&*v<150.);d.cpu_mhz=d.cpu_mhz.filter(|v|v.is_finite()&&*v>0.);d.cpu_power=d.cpu_power.filter(|v|v.is_finite()&&*v>0.);if tx.send(d).is_err(){break}}}});Some((child,rx))
 }
 #[derive(DeJson)]struct WeatherResp{current:Option<WeatherCurrent>}
 #[derive(DeJson)]struct WeatherCurrent{temperature_2m:Option<f32>,wind_speed_10m:Option<f32>,wind_direction_10m:Option<f32>,weather_code:Option<i32>}
@@ -74,14 +74,19 @@ pub fn start(config:Arc<Mutex<Config>>,shared:Arc<Mutex<Metrics>>,stop:Arc<Atomi
  thread::sleep(Duration::from_millis(800));
  }});
   let mm=shared.clone();let st=stop.clone();let cfg=config.clone();thread::spawn(move||{
- let mut bridge=None;let mut enabled_prev=false;
+ let mut bridge:Option<(std::process::Child,std::sync::mpsc::Receiver<SensorData>)>=None;let mut enabled_prev=false;let mut sharing_prev=false;let mut last_sensor=Instant::now()-Duration::from_secs(10);let mut attempt=Instant::now()-Duration::from_secs(3);
  while !st.load(Ordering::Relaxed){
- let enabled=cfg.lock().map(|c|c.cpu_temp_sensor).unwrap_or(false);
- if enabled&&!enabled_prev{bridge=spawn_bridge();if let Ok(mut m)=mm.lock(){m.sensor_status=if bridge.is_some(){"LHM connecting".into()}else{"LHM needs .NET 10 bridge".into()};}}
- if !enabled&&enabled_prev{if let Some((mut process,_))=bridge.take(){let _=process.kill();let _=process.wait();}if let Ok(mut m)=mm.lock(){m.cpu_temp=None;m.cpu_mhz=None;m.cpu_power=None;m.cpu_fan=None;m.board_temp=None;m.lhm_storage_raw=None;m.sensor_status="LHM disabled".into();}}
- enabled_prev=enabled;
- if let Some((child,rx))=bridge.as_mut(){while let Ok(d)=rx.try_recv(){if let Ok(mut m)=mm.lock(){m.cpu_temp=d.cpu_temp;m.cpu_mhz=d.cpu_mhz;m.cpu_power=d.cpu_power;m.cpu_fan=d.cpu_fan;m.board_temp=d.board_temp;m.lhm_storage_raw=d.storage_temp;m.sensor_status=d.status;}}
+ let (enabled,sharing)=cfg.lock().map(|c|(c.cpu_temp_sensor,c.shared_lhm)).unwrap_or((false,false));
+ if !enabled&&enabled_prev{if let Some((mut process,_))=bridge.take(){let _=process.kill();let _=process.wait();}if let Ok(mut m)=mm.lock(){clear_lhm_values(&mut m,"LHM disabled");}}
+ if enabled&&enabled_prev&&sharing!=sharing_prev{if let Some((mut process,_))=bridge.take(){let _=process.kill();let _=process.wait();}attempt=Instant::now()-Duration::from_secs(3);}
+ enabled_prev=enabled;sharing_prev=sharing;
+ if enabled{
+ if bridge.is_none(){if let Some(d)=read_shared_sensors(){last_sensor=Instant::now();if let Ok(mut m)=mm.lock(){m.cpu_temp=d.cpu_temp;m.cpu_mhz=d.cpu_mhz;m.cpu_power=d.cpu_power;m.cpu_fan=d.cpu_fan;m.board_temp=None;m.lhm_storage_raw=None;m.sensor_status="LHM shared provider".into();}}
+ else if attempt.elapsed()>=Duration::from_secs(2){attempt=Instant::now();bridge=spawn_bridge(sharing);if let Ok(mut m)=mm.lock(){clear_lhm_values(&mut m,if bridge.is_some(){"LHM connecting"}else{"LHM needs .NET 10 bridge"});}}}
+ if let Some((child,rx))=bridge.as_mut(){let mut newest=None;while let Ok(d)=rx.try_recv(){newest=Some(d);}if let Some(d)=newest{last_sensor=Instant::now();if let Ok(mut m)=mm.lock(){m.cpu_temp=d.cpu_temp;m.cpu_mhz=d.cpu_mhz;m.cpu_power=d.cpu_power;m.cpu_fan=d.cpu_fan;m.board_temp=d.board_temp;m.lhm_storage_raw=d.storage_temp;m.sensor_status=d.status;}}
  if child.try_wait().ok().flatten().is_some(){bridge=None;}}
+ if last_sensor.elapsed()>Duration::from_secs(5){if let Ok(mut m)=mm.lock(){clear_lhm_values(&mut m,"LHM data unavailable");}}
+ }
  thread::sleep(Duration::from_millis(100));
  }
  if let Some((mut child,_))=bridge{let _=child.kill();let _=child.wait();}
@@ -147,3 +152,16 @@ fn estimate_windows_mhz(base:Option<f32>,nominal:Option<f32>,perf:Option<f32>)->
  #[test]fn boost_estimate_and_unavailable(){assert_eq!(estimate_windows_mhz(Some(3700.),None,Some(125.)),Some(4625.));assert!(estimate_windows_mhz(Some(3700.),None,None).is_none());assert!(estimate_windows_mhz(None,None,Some(120.)).is_none());}
  #[test]fn pdh_native_samples(){if let Some(q)=WindowsCpu::open(){for _ in 0..10{thread::sleep(Duration::from_millis(800));let s=q.sample();println!("PDH {s:?} estimate={:?}",estimate_windows_mhz(s.base,nominal_mhz(),s.performance));}}else{println!("PDH unavailable");}}
 }
+
+// The shared file is owned exclusively by the elevated C# bridge holding the hardware mutex.
+#[derive(Debug,DeJson)]struct SharedCpuSensors{schema:u32,unix_ms:u64,cpu_temp:Option<f32>,cpu_power:Option<f32>,cpu_fan:Option<f32>,cpu_mhz:Option<f32>,source:String}
+fn current_process_start_ms()->Option<u64>{unsafe{let(mut c,mut e,mut k,mut u)=(zeroed(),zeroed(),zeroed(),zeroed());use windows_sys::Win32::System::Threading::{GetCurrentProcess,GetProcessTimes};if GetProcessTimes(GetCurrentProcess(),&mut c,&mut e,&mut k,&mut u)==0{return None}Some(ft(c).checked_sub(116_444_736_000_000_000)?/10_000)}}
+fn clear_lhm_values(m:&mut Metrics,message:&str){m.cpu_temp=None;m.cpu_mhz=None;m.cpu_power=None;m.cpu_fan=None;m.board_temp=None;m.lhm_storage_raw=None;m.sensor_status=message.into();}
+fn parse_shared_sensors(text:&str,now:u64)->Option<SharedCpuSensors>{
+ if text.len()>4096{return None}let mut v=SharedCpuSensors::deserialize_json(text).ok()?;if v.schema!=1||v.source!="LHM"||v.unix_ms>now.saturating_add(1000)||now.saturating_sub(v.unix_ms)>5000{return None}
+ let bound=|a:Option<f32>,lo:f32,hi:f32|a.filter(|x|x.is_finite()&&*x>=lo&&*x<=hi);
+ v.cpu_temp=bound(v.cpu_temp,0.01,150.);v.cpu_power=bound(v.cpu_power,0.01,1000.);v.cpu_fan=bound(v.cpu_fan,0.,50000.);v.cpu_mhz=bound(v.cpu_mhz,1.,20000.);Some(v)
+}
+fn read_shared_sensors()->Option<SharedCpuSensors>{use std::io::Read;let root=PathBuf::from(std::env::var_os("LOCALAPPDATA")?);if !root.is_absolute(){return None}let path=root.join("MoniknatorRust/shared-sensors-v1.json");let file=std::fs::File::open(path).ok()?;let mut text=String::new();file.take(4097).read_to_string(&mut text).ok()?;let now=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_millis()as u64;parse_shared_sensors(&text,now)}
+#[cfg(test)]mod shared_sensor_tests{use super::*;#[test]fn schema_and_freshness(){let s="{\"schema\":1,\"unix_ms\":10000,\"cpu_temp\":60,\"cpu_power\":55,\"cpu_mhz\":4500,\"source\":\"LHM\"}";let v=parse_shared_sensors(s,11000).unwrap();assert_eq!(v.cpu_temp,Some(60.));assert_eq!(v.cpu_fan,None);assert!(parse_shared_sensors(s,15001).is_none());assert!(parse_shared_sensors(s,8999).is_none());assert!(parse_shared_sensors(&s.replace("\"LHM\"","\"fake\""),10000).is_none());}
+#[test]fn owner_clock_has_current_time(){let start=current_process_start_ms().unwrap();let now=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis()as u64;assert!(start<=now&&now-start<600000);}}

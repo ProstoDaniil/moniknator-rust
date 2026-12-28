@@ -1,4 +1,4 @@
-# Moniknator Rust 2.0
+# Moniknator Rust 2.0.2
 
 A native Windows dashboard for compatible 480 × 320 RGB565 USB LCDs (VID 1A86, PID 5722). An independent Rust implementation of [Moniknator Python](https://github.com/ProstoDaniil/moniknator), with a visual layout editor and optional hardware monitoring. The original Python project remains available separately.
 
@@ -43,8 +43,20 @@ Weather from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0); configurable cit
 
 Windows x64, Rust MSVC toolchain: cargo build --release --locked; cargo test --release --locked. The sensor bridge is C# targeting .NET 10: dotnet build sensor-bridge/SensorBridge.csproj -c Release; package its output alongside the Rust executable and documented upstream runtime dependencies (provided in the portable distribution). The executable can run without the optional bridge when sensors are not needed.
 
-55 tests passed, including native Windows PDH sampling, sensor source selection, visual layout and update regions; GUI and real 480 × 320 display tests passed. Screenshots labelled as simulated represent demo data.
+61 tests passed, including native Windows PDH sampling, sensor source selection, visual layout and update regions; GUI and real 480 × 320 display tests passed. Screenshots labelled as simulated represent demo data.
 
 ## License and credits
 
 GPL-3.0-only. See LICENSE, THIRD_PARTY_NOTICES.md and licenses/ for dependency licenses and corresponding upstream source references. Original Moniknator Python project authored by ProstoDaniil; no borrowed anime/game art is included. LibreHardwareMonitor 0.9.6 and its dependents retain their respective licenses. See the [original project](https://github.com/ProstoDaniil/moniknator).
+
+## 2.0.2 — coordinated sensors and typography
+
+Use the physical USB LCD application alone or together with [Virtual Moniknator 1.3.5](https://github.com/ProstoDaniil/virtual-moniknator-rust). Both applications may use the same official LHM sensor bridge; an exclusive Windows mutex prevents simultaneous low-level polling. Virtual also supports autonomous sensing with explicit same-user elevation when the physical app is closed. When the physical app starts, the standalone provider yields and the physical app resumes ownership. Only fresh local CPU readings are exchanged, never URLs, personal identifiers or remote telemetry.
+
+The Screen tab offers six existing Windows font families: Segoe UI, Tahoma, Arial, Verdana, Consolas and Georgia. Auto, Normal and Bold weights; independent title/primary/details scale (50–180%) and additional weekday/city/condition/wind scale (60–160%) with measured fitting. Individual card and header scaling remains available. Card and header outlines preserve safe text margins. Fonts are selected from Windows, not redistributed.
+
+![Typography selector, simulated dashboard](docs/typography-fonts.png)
+
+![Local sensor sharing controls, simulated dashboard](docs/shared-sensors-control.png)
+
+Read [Usage EN](USAGE.md) and [Инструкция RU](USAGE.ru.md) for standalone/coordinated use and limitations.
