@@ -1,4 +1,4 @@
-# Moniknator Rust 2.0.2
+# Moniknator Rust 2.0.4
 
 A native Windows dashboard for compatible 480 × 320 RGB565 USB LCDs (VID 1A86, PID 5722). An independent Rust implementation of [Moniknator Python](https://github.com/ProstoDaniil/moniknator), with a visual layout editor and optional hardware monitoring. The original Python project remains available separately.
 
@@ -60,6 +60,12 @@ The Screen tab offers six existing Windows font families: Segoe UI, Tahoma, Aria
 ![Local sensor sharing controls, simulated dashboard](docs/shared-sensors-control.png)
 
 Read [Usage EN](USAGE.md) and [Инструкция RU](USAGE.ru.md) for standalone/coordinated use and limitations.
+## 2.0.4 — GPU dashboard dedicated VRAM
+
+The default full GPU dashboard now shows load, temperature, power and dedicated GPU memory used/total (GiB) in four large cells. GPU clock remains a smaller optional secondary value when room permits. Dedicated VRAM is obtained directly from the NVIDIA NVML sensor; if unavailable or invalid, its cell shows N/A rather than system RAM. Explicitly customized primary fields remain unchanged. No changes to USB transport, sensor-provider coordination or saved configuration.
+
+![GPU dashboard preview](docs/gpu-vram-2.0.4.png)
+
 ## 2.0.3 - individual widget typography
 
 In Pages & Widgets, click the Aa badge directly on any widget. Choose a font family and weight independently of other cards, adjust its main/detail/title scales, or reset to inherited global text styling. Click the clock/date/weather header itself, then its Aa control to choose a distinct font and role sizes. Existing layouts retain their global style until you change an individual card. Measured fitting and independent LCD regions remain intact.
